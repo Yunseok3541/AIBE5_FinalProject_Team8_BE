@@ -12,6 +12,7 @@ import com.Rootin.domain.user.entity.User;
 import com.Rootin.domain.user.entity.ENUM.Provider;
 import com.Rootin.domain.user.entity.ENUM.Role;
 import com.Rootin.domain.user.repository.UserRepository;
+import com.Rootin.global.demo.DemoAccount;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,7 +28,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class UserPotSeeder {
 
-    static final String TEST_EMAIL = "test@rootin.com";
+    static final String TEST_EMAIL = DemoAccount.EMAIL;
 
     private final UserRepository userRepository;
     private final PotRepository potRepository;
@@ -48,7 +49,7 @@ public class UserPotSeeder {
 
         User user = userRepository.save(User.builder()
                 .email(TEST_EMAIL)
-                .password(passwordEncoder.encode("test1234"))
+                .password(passwordEncoder.encode(DemoAccount.PASSWORD))
                 .nickname("루틴이")
                 .bio("루틴처럼 기록하고, 뿌리처럼 깊어지는 중.")
                 .role(Role.USER)

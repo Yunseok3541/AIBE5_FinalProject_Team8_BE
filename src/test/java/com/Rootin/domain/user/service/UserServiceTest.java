@@ -10,7 +10,9 @@ import com.Rootin.domain.user.entity.User;
 import com.Rootin.domain.user.entity.ENUM.Provider;
 import com.Rootin.domain.user.entity.ENUM.Role;
 import com.Rootin.domain.user.repository.UserRepository;
+import com.Rootin.global.demo.DemoAccount;
 import com.Rootin.global.exception.CustomException;
+import com.Rootin.global.exception.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +28,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,7 +56,7 @@ class UserServiceTest {
     void deleteUser_success() {
         // given
         User user = User.builder()
-                .email("test@rootin.com")
+                .email("user@rootin.com")
                 .nickname("루틴이")
                 .role(Role.USER)
                 .build();
@@ -234,6 +237,50 @@ class UserServiceTest {
         assertThat(user.getProfileImage()).isEqualTo(existingImageUrl);
     }
 
+    @Test
+    @DisplayName("회원 탈퇴 — 체험 계정은 탈퇴할 수 없음 → CustomException(403), 계정 유지")
+    void deleteUser_demoAccount_throws() {
+        // given
+        User demo = User.builder()
+                .email(DemoAccount.EMAIL)
+                .nickname("루틴이")
+                .role(Role.USER)
+                .build();
+        given(userRepository.findById(1L)).willReturn(Optional.of(demo));
+
+        // when & then
+        assertThatThrownBy(() -> userService.deleteUser(1L))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.DEMO_ACCOUNT_RESTRICTED);
+        assertThat(demo.isEnabled()).isTrue();
+        verify(refreshTokenRepository, never()).deleteByUserId(1L);
+    }
+
+    @Test
+    @DisplayName("비밀번호 변경 — 체험 계정은 변경할 수 없음 → CustomException(403), 비밀번호 유지")
+    void changePassword_demoAccount_throws() {
+        // given
+        User demo = User.builder()
+                .email(DemoAccount.EMAIL)
+                .nickname("루틴이")
+                .role(Role.USER)
+                .provider(Provider.LOCAL)
+                .password("encoded_demo")
+                .build();
+        given(userRepository.findById(1L)).willReturn(Optional.of(demo));
+
+        PasswordChangeRequest request = new PasswordChangeRequest();
+        ReflectionTestUtils.setField(request, "currentPassword", "test1234");
+        ReflectionTestUtils.setField(request, "newPassword", "newPw123!");
+        ReflectionTestUtils.setField(request, "confirmPassword", "newPw123!");
+
+        // when & then
+        assertThatThrownBy(() -> userService.changePassword(1L, request))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.DEMO_ACCOUNT_RESTRICTED);
+        assertThat(demo.getPassword()).isEqualTo("encoded_demo");
+    }
+
     // ─── changePassword ───────────────────────────────────────────────────
 
     @Test
@@ -241,7 +288,7 @@ class UserServiceTest {
     void changePassword_success() {
         // given
         User user = User.builder()
-                .email("test@rootin.com")
+                .email("user@rootin.com")
                 .nickname("루틴이")
                 .role(Role.USER)
                 .provider(Provider.LOCAL)
@@ -269,7 +316,7 @@ class UserServiceTest {
     void changePassword_currentPasswordMismatch_throws() {
         // given
         User user = User.builder()
-                .email("test@rootin.com")
+                .email("user@rootin.com")
                 .nickname("루틴이")
                 .role(Role.USER)
                 .provider(Provider.LOCAL)

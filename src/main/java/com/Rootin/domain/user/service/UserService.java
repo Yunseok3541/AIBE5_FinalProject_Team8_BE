@@ -9,6 +9,7 @@ import com.Rootin.domain.user.dto.UserUpdateRequest;
 import com.Rootin.domain.user.entity.ENUM.Provider;
 import com.Rootin.domain.user.entity.User;
 import com.Rootin.domain.user.repository.UserRepository;
+import com.Rootin.global.demo.DemoAccount;
 import com.Rootin.global.exception.CustomException;
 import com.Rootin.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -68,6 +69,10 @@ public class UserService {
     public void deleteUser(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다."));
+        // 체험 계정은 여러 방문자가 함께 쓰므로 탈퇴할 수 없다.
+        if (DemoAccount.isDemo(user)) {
+            throw CustomException.of(ErrorCode.DEMO_ACCOUNT_RESTRICTED);
+        }
         user.deactivate();
         refreshTokenRepository.deleteByUserId(userId);
     }
@@ -92,6 +97,11 @@ public class UserService {
 
         if (user.getProvider() != Provider.LOCAL) {
             throw CustomException.forbidden("소셜 로그인 사용자는 비밀번호를 변경할 수 없습니다.");
+        }
+
+        // 체험 계정의 비밀번호가 바뀌면 다음 방문자가 로그인할 수 없다.
+        if (DemoAccount.isDemo(user)) {
+            throw CustomException.of(ErrorCode.DEMO_ACCOUNT_RESTRICTED);
         }
 
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
